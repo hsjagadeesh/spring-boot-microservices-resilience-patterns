@@ -9,14 +9,15 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class ApplicationConfiguration {
     private final String upstreamUrl;
+    private final RestTemplateBuilder restTemplateBuilder;
 
-    public ApplicationConfiguration(@Value("${app.upstream.url}")String upstreamUrl) {
+    public ApplicationConfiguration(@Value("${app.upstream.url}") String upstreamUrl, RestTemplateBuilder restTemplateBuilder) {
         this.upstreamUrl = upstreamUrl;
+        this.restTemplateBuilder = restTemplateBuilder;
     }
 
     @Bean
     public RestTemplate getRestTemplate() {
-        RestTemplate restTemplate = new RestTemplateBuilder().rootUri(upstreamUrl).build();
-        return restTemplate;
+        return restTemplateBuilder.rootUri(upstreamUrl).build();
     }
 }

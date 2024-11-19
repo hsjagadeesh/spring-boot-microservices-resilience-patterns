@@ -6,6 +6,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,14 +16,21 @@ import org.springframework.web.client.RestTemplate;
 import java.util.Map;
 
 @RestController
-@RequestMapping("api/v1/books")
+@RequestMapping("api/v1/downstream/books")
 public class BookApi {
     private final RestTemplate restTemplate;
     private final Logger logger;
+    private final String applicationName;
 
-    public BookApi(RestTemplate restTemplate, CircuitBreakerRegistry circuitBreakerRegistry) {
-        this.restTemplate = restTemplate;
+    public BookApi(
+            RestTemplate restTemplate,
+            CircuitBreakerRegistry circuitBreakerRegistry,
+            @Value("${spring.application.name}")
+            String applicationName
+    ) {
+        this.applicationName = applicationName;
         logger = LoggerFactory.getLogger(this.getClass());
+        this.restTemplate = restTemplate;
 
         circuitBreakerRegistry.getAllCircuitBreakers().forEach(c -> {
             c.getEventPublisher()
@@ -38,11 +46,13 @@ public class BookApi {
     @CircuitBreaker(name = "downstream", fallbackMethod = "getFallback")
     @GetMapping
     public ResponseEntity<Map<String, String>> get() {
-        ResponseEntity<Book> responseEntity = restTemplate.getForEntity("/api/v1/books", Book.class);
+        logger.info("Incoming request at");
+        ResponseEntity<Book> responseEntity = restTemplate.getForEntity("/api/v1/upstream/books", Book.class);
         return ResponseEntity.ok(Map.of("book", responseEntity.getBody().toString()));
     }
 
     public ResponseEntity<Map<String, String>> getFallback(RuntimeException exception) {
+        logger.error("Error processing request at {} for api/v1/downstream/books", applicationName);
         return ResponseEntity.status(503).body(Map.of("upstream-error", exception.getMessage()));
     }
 }
