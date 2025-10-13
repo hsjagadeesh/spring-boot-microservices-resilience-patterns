@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: spring-boot-microservices-resilience-patterns
+
+server:
+  port: 8080
+  
+logging:
+  level:
+    io.github.resilience4j: INFO

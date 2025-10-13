@@ -1,0 +1,41 @@
+1. Start both services
+
+Tuning configuration is found in DownstreamClient
+
+2. Step 1 – Baseline (no failures)
+    GET http://localhost:8080/api/v1/orders?calls=5&delayMs=1000&mode=semaphore
+    Expect all succeeded = 5, fallbacks = 0
+    Each order call invokes the inventory once; latency stacks linearly with concurrency
+    
+3. Step 2 – Overload the semaphore bulkhead
+    GET http://localhost:8080/api/v1/orders?calls=10&delayMs=1000&mode=semaphore
+    Expect succeeded = 5, fallbacks = 5
+    Only 5 slots allowed concurrently; others hit the bulkhead wall and fall back immediately.
+    Caller threads are safe — no queueing, no exhaustion.
+    
+4. Step 3 – Thread-pool bulkhead
+    GET http://localhost:8080/api/v1/orders?calls=10&delayMs=1000&mode=threadpool
+    Expect succeeded = 6, fallbacks = 4
+    Because pool = 2, queue = 4 --> 6 total slots
+    Thread-pool bulkhead isolates work in a bounded pool
+    The caller thread just enqueues; beyond 15 slots, new requests are rejected/fallback
+    Unlike semaphore, you can decouple concurrency from caller threads
+    
+5. Step 4 – Downstream failure simulation
+    GET http://localhost:8080/api/v1/orders?calls=20&delayMs=1000&mode=semaphore&fail=true
+    All responses will be HTTP 200 (JSON), with fallbacksOrRejected 20
+    Downstream threw 500s, but the bulkhead prevented propagation
+    We degrade gracefully instead of collapsing the service
+    
+Optional tuning in DownstreamClient maxConcurrentCalls and maxWaitDuration:
+Restart and re-run the requests. You’ll see fewer fallbacks (because threads wait briefly for a slot)
+Higher wait means less fail-fast but potential queue buildup. Lower wait means snappier rejection but more client retries.
+
+
+Small maxConcurrentCalls >> Semaphore >> Fail-fast isolation
+Thread-pool with queue >> ThreadPool	Controlled concurrency + decoupled callers
+Downstream 500s >> Either >> Graceful fallback, no cascading failure
+Increase load >> Both >> Stability under pressure
+Increase delay >> Both >> Latency amplification only within isolated scope
+
+Remember this: The bulkhead doesn’t make you faster; it makes you not sink when a compartment floods.
