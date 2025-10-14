@@ -16,7 +16,8 @@ Tuning configuration is found in DownstreamClient
 4. Step 3 – Thread-pool bulkhead
     GET http://localhost:8080/api/v1/orders?calls=10&delayMs=1000&mode=threadpool
     Expect succeeded = 6, fallbacks = 4
-    Because pool = 2, queue = 4 --> 6 total slots
+    Because pool = 2, queue = 4 --> 6 total slots 
+    (first two requests will go directly to the two threads and remaining 4 will wait in the queue)
     Thread-pool bulkhead isolates work in a bounded pool
     The caller thread just enqueues; beyond 15 slots, new requests are rejected/fallback
     Unlike semaphore, you can decouple concurrency from caller threads
